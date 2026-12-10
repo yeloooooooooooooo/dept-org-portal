@@ -1,8 +1,8 @@
 <p align="center">
- <img src="assets/images/readme-banner.png" alt="CICS Portal - BSU-TNEU CICS" width="100%" />
+ <img src="assets/images/readme-banner.png" alt="DeptOrg - BSU-TNEU CICS" width="100%" />
 </p>
 
-<h1 align="center">CICS Portal</h1>
+<h1 align="center">DeptOrg</h1>
 
 <p align="center">
 A centralized platform that connects CICS students with their department organizations, announcements, and activities.
@@ -37,7 +37,7 @@ A centralized platform that connects CICS students with their department organiz
 <a id="about-the-project"></a>
 ## 📖 About the Project
 
-**CICS Portal** is a mobile application developed for the **College of Informatics and Computing Studies (CICS), Batangas State University – The National Engineering University (BSU-TNEU)**.
+**DeptOrg** is a mobile application developed for the **College of Informatics and Computing Studies (CICS), Batangas State University – The National Engineering University (BSU-TNEU)**.
 
 The application provides students with a convenient way to stay updated on department organizations, announcements, and activities.
 
@@ -96,7 +96,7 @@ The portal currently supports the following organizations:
 <a id="application-screenshots"></a>
 ## 🖼️ Application Screenshots
 
-Explore the main features and interfaces of CICS Portal.
+Explore the main features and interfaces of DeptOrg.
 
 <p align="center">
   **1. Login / Sign Up**
@@ -238,7 +238,7 @@ flutter pub get
 
 ### 4. Configure Supabase
 
-CICS Portal uses Supabase for authentication and database management.
+DeptOrg uses Supabase for authentication and database management.
 
 To connect the application to the existing Supabase project, configure the following credentials:
 
@@ -262,7 +262,7 @@ The application should now launch on your selected device.
 
 ### For Students
 
-1. Open CICS Portal.
+1. Open DeptOrg.
 2. Create a student account or sign in.
 3. Visit the Discover page to view announcements.
 4. Browse the organizations available to your program.
@@ -319,7 +319,7 @@ This project was developed by the following team:
 ---
 
 <p align="center">
-<b>CICS Portal</b>
+<b>DeptOrg</b>
 <br/>
 <sub>Developed as a project for Application Development</sub>
 </p>
