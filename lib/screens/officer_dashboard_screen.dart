@@ -5,6 +5,7 @@ import '../widgets/org_logo_avatar.dart';
 import '../widgets/org_member_directory_card.dart';
 import '../widgets/portal_background.dart';
 import 'login_screen.dart';
+import 'org_details_screen.dart';
 
 class _OrgAffiliation {
   final String code;
@@ -671,31 +672,70 @@ class _OfficerDashboardScreenState extends State<OfficerDashboardScreen> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          if (isOfficer) ...[
-                            _InfoRow(
-                              icon: Icons.groups_outlined,
-                              label: 'Organization',
-                              value: user.orgCode,
-                            ),
-                            const SizedBox(height: 14),
-                            _InfoRow(
-                              icon: Icons.alternate_email_rounded,
-                              label: 'Official Email',
-                              value: orgEmail,
-                            ),
-                            const SizedBox(height: 14),
-                            const _InfoRow(
-                              icon: Icons.account_balance_outlined,
-                              label: 'Department',
-                              value: 'CICS • Alangilan',
-                            ),
-                            const SizedBox(height: 14),
-                            const _InfoRow(
-                              icon: Icons.admin_panel_settings_outlined,
-                              label: 'Access Level',
-                              value: 'Org Publisher',
-                            ),
-                          ] else ...[
+            if (isOfficer) ...[
+            _InfoRow(
+            icon: Icons.groups_outlined,
+            label: 'Organization',
+            value: user.orgCode,
+            ),
+            const SizedBox(height: 14),
+            _InfoRow(
+            icon: Icons.alternate_email_rounded,
+            label: 'Official Email',
+            value: orgEmail,
+            ),
+            const SizedBox(height: 14),
+            const _InfoRow(
+            icon: Icons.account_balance_outlined,
+            label: 'Department',
+            value: 'CICS • Alangilan',
+            ),
+            const SizedBox(height: 14),
+            const _InfoRow(
+            icon: Icons.admin_panel_settings_outlined,
+            label: 'Access Level',
+            value: 'Org Publisher',
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+            onPressed: () {
+            Navigator.push(
+            context,
+            MaterialPageRoute(
+            builder: (_) => OrgDetailsScreen(
+            orgCode: user.orgCode,
+            ),
+            ),
+            );
+            },
+            style: OutlinedButton.styleFrom(
+            foregroundColor: navy,
+            backgroundColor: const Color(0xFFF8FAFC),
+            side: const BorderSide(
+            color: Color(0xFFCBD5E1)),
+            padding:
+            const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            ),
+            ),
+            icon: const Icon(
+            Icons.edit_note_rounded,
+            size: 18,
+            color: navy,
+            ),
+            label: const Text(
+            'Edit Public Info & Officers',
+            style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            ),
+            ),
+            ),
+            ),
+            ] else ...[
                             _InfoRow(
                               icon: Icons.badge_outlined,
                               label: 'SR Code',

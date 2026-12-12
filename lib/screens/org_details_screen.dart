@@ -24,12 +24,23 @@ class OrgDetailsScreen extends StatefulWidget {
 class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
   static const List<String> _categories = [
     'All',
-    'Event',
+    'Events',
     'Merch',
-    'Announcement',
+    'Membership Fee',
+    'Educational',
   ];
 
   String _selectedCategory = 'All';
+
+  bool _matchesCategory(CampusPost post, String category) {
+    if (category == 'All') return true;
+    final postCat = post.category.trim().toLowerCase();
+    final filterCat = category.trim().toLowerCase();
+    if (filterCat == 'events') {
+      return postCat == 'events' || postCat == 'event';
+    }
+    return postCat == filterCat;
+  }
 
   void _openEditOrgSheet(CicsOrgProfile org) {
     const navy = Color(0xFF0F2547);
@@ -145,7 +156,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                   foregroundColor: navy,
                                   side: const BorderSide(color: cardBorder),
                                   padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
+                                  const EdgeInsets.symmetric(vertical: 14),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
                                   ),
@@ -163,92 +174,92 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                 onPressed: isSaving
                                     ? null
                                     : () async {
-                                        final newMotto =
-                                            mottoCtrl.text.trim().isNotEmpty
-                                                ? mottoCtrl.text.trim()
-                                                : org.motto;
-                                        final newAbout =
-                                            aboutCtrl.text.trim().isNotEmpty
-                                                ? aboutCtrl.text.trim()
-                                                : org.about;
-                                        final newAdviser =
-                                            adviserCtrl.text.trim().isNotEmpty
-                                                ? adviserCtrl.text.trim()
-                                                : org.adviser;
-                                        final newOffice =
-                                            officeCtrl.text.trim().isNotEmpty
-                                                ? officeCtrl.text.trim()
-                                                : org.officeLocation;
+                                  final newMotto =
+                                  mottoCtrl.text.trim().isNotEmpty
+                                      ? mottoCtrl.text.trim()
+                                      : org.motto;
+                                  final newAbout =
+                                  aboutCtrl.text.trim().isNotEmpty
+                                      ? aboutCtrl.text.trim()
+                                      : org.about;
+                                  final newAdviser =
+                                  adviserCtrl.text.trim().isNotEmpty
+                                      ? adviserCtrl.text.trim()
+                                      : org.adviser;
+                                  final newOffice =
+                                  officeCtrl.text.trim().isNotEmpty
+                                      ? officeCtrl.text.trim()
+                                      : org.officeLocation;
 
-                                        setModalState(() => isSaving = true);
-                                        try {
-                                          await PortalRepository.instance
-                                              .updateOrgProfile(
-                                            orgCode: org.code,
-                                            motto: newMotto,
-                                            about: newAbout,
-                                            adviser: newAdviser,
-                                            officeLocation: newOffice,
-                                            officers: org.officers
-                                                .map((e) => e.toMap())
-                                                .toList(),
-                                          );
+                                  setModalState(() => isSaving = true);
+                                  try {
+                                    await PortalRepository.instance
+                                        .updateOrgProfile(
+                                      orgCode: org.code,
+                                      motto: newMotto,
+                                      about: newAbout,
+                                      adviser: newAdviser,
+                                      officeLocation: newOffice,
+                                      officers: org.officers
+                                          .map((e) => e.toMap())
+                                          .toList(),
+                                    );
 
-                                          org.motto = newMotto;
-                                          org.about = newAbout;
-                                          org.adviser = newAdviser;
-                                          org.officeLocation = newOffice;
+                                    org.motto = newMotto;
+                                    org.about = newAbout;
+                                    org.adviser = newAdviser;
+                                    org.officeLocation = newOffice;
 
-                                          if (!sheetContext.mounted) return;
-                                          Navigator.pop(sheetContext);
+                                    if (!sheetContext.mounted) return;
+                                    Navigator.pop(sheetContext);
 
-                                          if (!mounted) return;
-                                          ScaffoldMessenger.of(this.context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                  '${org.code} organization details saved.'),
-                                              backgroundColor: navy,
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                            ),
-                                          );
-                                        } catch (e) {
-                                          setModalState(() => isSaving = false);
-                                          if (!mounted) return;
-                                          ScaffoldMessenger.of(this.context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                  'Failed to save changes: $e'),
-                                              backgroundColor:
-                                                  const Color(0xFFDC2626),
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                            ),
-                                          );
-                                        }
-                                      },
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(this.context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            '${org.code} organization details saved.'),
+                                        backgroundColor: navy,
+                                        behavior:
+                                        SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    setModalState(() => isSaving = false);
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(this.context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            'Failed to save changes: $e'),
+                                        backgroundColor:
+                                        const Color(0xFFDC2626),
+                                        behavior:
+                                        SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                },
                                 style: FilledButton.styleFrom(
                                   backgroundColor: navy,
                                   foregroundColor: Colors.white,
                                   padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
+                                  const EdgeInsets.symmetric(vertical: 14),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                                 icon: isSaving
                                     ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: gold,
-                                        ),
-                                      )
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: gold,
+                                  ),
+                                )
                                     : const Icon(Icons.check_circle_outline,
-                                        size: 18, color: gold),
+                                    size: 18, color: gold),
                                 label: Text(
                                   isSaving ? 'Saving...' : 'Save Changes',
                                   style: const TextStyle(
@@ -414,7 +425,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                   onPressed: () => _showAddOfficerDialog(org),
                   style: TextButton.styleFrom(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -476,13 +487,13 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                 ),
                 trailing: canEdit
                     ? IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 19,
-                          color: Color(0xFFDC2626),
-                        ),
-                        onPressed: () => _removeOfficer(org, idx),
-                      )
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 19,
+                    color: Color(0xFFDC2626),
+                  ),
+                  onPressed: () => _removeOfficer(org, idx),
+                )
                     : null,
               );
             }),
@@ -510,6 +521,57 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
     const slateSub = Color(0xFF64748B);
     const cardBorder = Color(0xFFE2E8F0);
 
+    final repo = PortalRepository.instance;
+
+    // Guard against direct navigation to restricted program orgs (e.g., BSCS -> INTESS, BSIT -> ACCESS)
+    if (!repo.canViewOrgByProgram(widget.orgCode)) {
+      return Scaffold(
+        body: PortalBackground(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock_outline_rounded,
+                        size: 40, color: navy),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${widget.orgCode} is Restricted',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: navy,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'This organization is only accessible to students enrolled in its corresponding program.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: slateSub),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: FilledButton.styleFrom(backgroundColor: navy),
+                      child: const Text('Go Back'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final fallback = cicsOrgProfiles[widget.orgCode] ??
         CicsOrgProfile(
           code: widget.orgCode,
@@ -521,10 +583,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
           officeLocation: 'CICS Building, Alangilan Campus',
         );
 
-    final repo = PortalRepository.instance;
-    final currentUser = repo.currentUser;
-    final canEditThisOrg =
-        currentUser.role == 'officer' && currentUser.orgCode == fallback.code;
+    final canEditThisOrg = repo.isOfficerOfOrg(fallback.code);
 
     return Scaffold(
       body: PortalBackground(
@@ -534,9 +593,9 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
             final remoteOrgs = orgSnapshot.data ?? const {};
             final org = remoteOrgs.containsKey(widget.orgCode)
                 ? CicsOrgProfile.fromMap(
-                    remoteOrgs[widget.orgCode]!,
-                    fallback: fallback,
-                  )
+              remoteOrgs[widget.orgCode]!,
+              fallback: fallback,
+            )
                 : fallback;
 
             return StreamBuilder<List<CampusPost>>(
@@ -545,18 +604,14 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                 final allPosts = snapshot.data ?? const <CampusPost>[];
                 final orgPosts = allPosts
                     .where((p) =>
-                        p.orgCode == org.code &&
-                        p.isPublished &&
-                        !p.isArchived)
+                p.orgCode == org.code &&
+                    p.isPublished &&
+                    !p.isArchived)
                     .toList();
 
-                final filteredPosts = _selectedCategory == 'All'
-                    ? orgPosts
-                    : orgPosts
-                        .where((p) =>
-                            p.category.trim().toLowerCase() ==
-                            _selectedCategory.toLowerCase())
-                        .toList();
+                final filteredPosts = orgPosts
+                    .where((p) => _matchesCategory(p, _selectedCategory))
+                    .toList();
 
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 60),
@@ -614,7 +669,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                           color: Colors.white
                                               .withValues(alpha: 0.12),
                                           borderRadius:
-                                              BorderRadius.circular(12),
+                                          BorderRadius.circular(12),
                                           border: Border.all(
                                             color: Colors.white
                                                 .withValues(alpha: 0.18),
@@ -650,7 +705,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                             horizontal: 14, vertical: 9),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
-                                              BorderRadius.circular(12),
+                                          BorderRadius.circular(12),
                                         ),
                                       ),
                                       icon: const Icon(Icons.edit_rounded,
@@ -679,7 +734,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                   border: Border.all(color: gold, width: 2),
                                 ),
                                 child:
-                                    OrgLogoAvatar(orgCode: org.code, size: 60),
+                                OrgLogoAvatar(orgCode: org.code, size: 60),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
@@ -818,7 +873,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Card 3: Public Executive Officers Roster
+                    // Card 3: Public Executive Officers Roster (Single card visible to all)
                     _centeredBody(
                       _buildExecutiveBoardCard(
                         org: org,
@@ -826,12 +881,13 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 16),
-
-                    // Card 4: Student Member Directory Roster with Search & Pagination
-                    _centeredBody(
-                      OrgMemberDirectoryCard(orgCode: org.code),
-                    ),
+                    // Card 4: Student Member Directory Roster (Officers ONLY)
+                    if (canEditThisOrg) ...[
+                      const SizedBox(height: 16),
+                      _centeredBody(
+                        OrgMemberDirectoryCard(orgCode: org.code),
+                      ),
+                    ],
 
                     const SizedBox(height: 24),
 
@@ -879,39 +935,38 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                 final count = category == 'All'
                                     ? orgPosts.length
                                     : orgPosts
-                                        .where((p) =>
-                                            p.category.trim().toLowerCase() ==
-                                            category.toLowerCase())
-                                        .length;
+                                    .where((p) =>
+                                    _matchesCategory(p, category))
+                                    .length;
 
                                 return Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: InkWell(
                                     onTap: () => setState(
-                                        () => _selectedCategory = category),
+                                            () => _selectedCategory = category),
                                     borderRadius: BorderRadius.circular(12),
                                     child: AnimatedContainer(
                                       duration:
-                                          const Duration(milliseconds: 160),
+                                      const Duration(milliseconds: 160),
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 14, vertical: 8),
                                       decoration: BoxDecoration(
                                         color:
-                                            isSelected ? navy : Colors.white,
+                                        isSelected ? navy : Colors.white,
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
                                           color:
-                                              isSelected ? navy : cardBorder,
+                                          isSelected ? navy : cardBorder,
                                         ),
                                         boxShadow: isSelected
                                             ? [
-                                                BoxShadow(
-                                                  color: navy.withValues(
-                                                      alpha: 0.16),
-                                                  blurRadius: 8,
-                                                  offset: const Offset(0, 3),
-                                                ),
-                                              ]
+                                          BoxShadow(
+                                            color: navy.withValues(
+                                                alpha: 0.16),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ]
                                             : null,
                                       ),
                                       child: Row(
@@ -936,7 +991,7 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                                   ? gold
                                                   : const Color(0xFFF1F5F9),
                                               borderRadius:
-                                                  BorderRadius.circular(6),
+                                              BorderRadius.circular(6),
                                             ),
                                             child: Text(
                                               '$count',
@@ -1055,9 +1110,9 @@ class _OrgDetailsScreenState extends State<OrgDetailsScreen> {
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                      CrossAxisAlignment.start,
                                       mainAxisAlignment:
-                                          MainAxisAlignment.center,
+                                      MainAxisAlignment.center,
                                       children: [
                                         Text(
                                           post.title,
@@ -1115,8 +1170,12 @@ class _OrgMetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 17, color: const Color(0xFF64748B)),
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 17, color: const Color(0xFF64748B)),
+        ),
         const SizedBox(width: 8),
         Text(
           label,
@@ -1126,16 +1185,19 @@ class _OrgMetaRow extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
+            maxLines: 2,
+            softWrap: true,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 12,
               color: Color(0xFF0F2547),
               fontWeight: FontWeight.w800,
+              height: 1.35,
             ),
           ),
         ),
@@ -1143,6 +1205,7 @@ class _OrgMetaRow extends StatelessWidget {
     );
   }
 }
+
 
 class _EditField extends StatelessWidget {
   final String label;
@@ -1184,7 +1247,7 @@ class _EditField extends StatelessWidget {
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: Color(0xFFE2E8F0)),

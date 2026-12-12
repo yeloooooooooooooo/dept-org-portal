@@ -596,27 +596,118 @@ PortalResponsiveGrid(
                                         InkWell(
                                           onTap: () async {
                                             final wasDone =
-                                                repo.isPostDone(post.id);
+                                            repo.isPostDone(post.id);
+
+                                            final confirmed =
+                                            await showDialog<bool>(
+                                              context: context,
+                                              builder: (dialogCtx) =>
+                                                  AlertDialog(
+                                                    backgroundColor: Colors.white,
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                      BorderRadius.circular(20),
+                                                    ),
+                                                    title: Text(
+                                                      wasDone
+                                                          ? 'Move back to Pending?'
+                                                          : 'Mark task as done?',
+                                                      style: const TextStyle(
+                                                        fontSize: 17,
+                                                        fontWeight: FontWeight.w800,
+                                                        color: Color(0xFF0F2547),
+                                                      ),
+                                                    ),
+                                                    content: Text(
+                                                      wasDone
+                                                          ? 'Do you want to mark "${post.title}" as pending again?'
+                                                          : 'Confirm that you have completed "${post.title}" (${post.orgCode}).',
+                                                      style: const TextStyle(
+                                                        fontSize: 13.5,
+                                                        color: Color(0xFF475569),
+                                                        height: 1.4,
+                                                      ),
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                                dialogCtx, false),
+                                                        child: const Text(
+                                                          'Cancel',
+                                                          style: TextStyle(
+                                                            fontWeight:
+                                                            FontWeight.w700,
+                                                            color:
+                                                            Color(0xFF64748B),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      FilledButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                                dialogCtx, true),
+                                                        style: FilledButton
+                                                            .styleFrom(
+                                                          backgroundColor: wasDone
+                                                              ? const Color(
+                                                              0xFF0F2547)
+                                                              : const Color(
+                                                              0xFF16A34A),
+                                                          foregroundColor:
+                                                          Colors.white,
+                                                          shape:
+                                                          RoundedRectangleBorder(
+                                                            borderRadius:
+                                                            BorderRadius
+                                                                .circular(12),
+                                                          ),
+                                                        ),
+                                                        child: Text(
+                                                          wasDone
+                                                              ? 'Move to Pending'
+                                                              : 'Yes, Mark Done',
+                                                          style: const TextStyle(
+                                                            fontWeight:
+                                                            FontWeight.w800,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                            );
+
+                                            if (confirmed != true) return;
+
                                             await repo.togglePostDone(post);
                                             if (!context.mounted) return;
 
-                                            final messenger = ScaffoldMessenger.of(context);
+                                            final messenger =
+                                            ScaffoldMessenger.of(context);
                                             messenger.hideCurrentSnackBar();
-                                            final controller = messenger.showSnackBar(
+                                            final controller =
+                                            messenger.showSnackBar(
                                               SnackBar(
-                                                behavior: SnackBarBehavior.floating,
-                                                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                                                backgroundColor: const Color(0xFF0F2547),
-                                                duration: const Duration(seconds: 3),
+                                                behavior:
+                                                SnackBarBehavior.floating,
+                                                margin:
+                                                const EdgeInsets.fromLTRB(
+                                                    16, 0, 16, 16),
+                                                backgroundColor:
+                                                const Color(0xFF0F2547),
+                                                duration:
+                                                const Duration(seconds: 3),
                                                 shape: RoundedRectangleBorder(
-                                                  borderRadius: BorderRadius.circular(12),
+                                                  borderRadius:
+                                                  BorderRadius.circular(12),
                                                 ),
                                                 content: Text(
                                                   wasDone
                                                       ? 'Moved back to Pending'
                                                       : 'Marked "${post.title}" as done',
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                  TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                     fontSize: 12.5,
                                                     fontWeight: FontWeight.w700,
@@ -625,7 +716,8 @@ PortalResponsiveGrid(
                                                 ),
                                                 action: SnackBarAction(
                                                   label: 'UNDO',
-                                                  textColor: const Color(0xFFD4AF37),
+                                                  textColor:
+                                                  const Color(0xFFD4AF37),
                                                   onPressed: () {
                                                     repo.togglePostDone(post);
                                                   },
@@ -633,7 +725,8 @@ PortalResponsiveGrid(
                                               ),
                                             );
 
-                                            Future.delayed(const Duration(seconds: 3), () {
+                                            Future.delayed(
+                                                const Duration(seconds: 3), () {
                                               controller.close();
                                             });
                                           },

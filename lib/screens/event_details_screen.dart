@@ -63,8 +63,30 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
     if (orgCode == 'ACCESS') return prog.contains('CS');
     return true;
   }
+  bool _canAccessEventLink(CampusPost post) {
+    final repo = PortalRepository.instance;
+    final user = repo.currentUser;
+    if (user == null) return false;
+    final isOfficer = user.role.trim().toLowerCase() == 'officer';
+    if (!isOfficer) return true; // Students can open eligible org links
+    return repo.isOfficerOfOrg(post.orgCode);
+  }
 
   Future<void> _launchExternal(String rawUrl) async {
+    if (!_canAccessEventLink(widget.post)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'External link is restricted to ${widget.post.orgCode} officers and students.',
+          ),
+          backgroundColor: const Color(0xFF0F2547),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) {
       if (!mounted) return;
@@ -89,7 +111,6 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
       );
     }
   }
-
   Widget _centeredBody(Widget child) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),

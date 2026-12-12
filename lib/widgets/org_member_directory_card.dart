@@ -355,88 +355,100 @@ class _OrgMemberDirectoryCardState extends State<OrgMemberDirectoryCard> {
     const slateSub = Color(0xFF64748B);
     final email = _formatEmail(student);
     final srCode =
-        student.studentNumber.trim().replaceFirst(RegExp(r'^20'), '');
+    student.studentNumber.trim().replaceFirst(RegExp(r'^20'), '');
+    final isWide = MediaQuery.of(context).size.width >= 600;
 
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 19,
-          backgroundColor: navy.withValues(alpha: 0.08),
-          child: Text(
-            student.fullName.isNotEmpty
-                ? student.fullName[0].toUpperCase()
-                : 'S',
-            style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 19,
+            backgroundColor: navy.withValues(alpha: 0.08),
+            child: Text(
+              student.fullName.isNotEmpty
+                  ? student.fullName[0].toUpperCase()
+                  : 'S',
+              style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                student.fullName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: navy,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  student.fullName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: navy,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '$srCode • ${student.program} • ${student.yearLevel}',
+                const SizedBox(height: 2),
+                Text(
+                  '$srCode • ${student.program} • ${student.yearLevel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: slateSub,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isWide) ...[
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 3,
+              child: Text(
+                email,
+                textAlign: TextAlign.right,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: slateSub,
                 ),
               ),
-            ],
-          ),
-        ),
-        if (MediaQuery.of(context).size.width >= 600) ...[
+            ),
+          ],
           const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              email,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: slateSub,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCFCE7),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'Member',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF166534),
               ),
             ),
           ),
-        ],
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: const Color(0xFFDCFCE7),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Text(
-            'Member',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF166534),
+          const SizedBox(width: 4),
+          IconButton(
+            onPressed: () =>
+                _copyToClipboard(email, '${student.fullName}\'s email'),
+            tooltip: 'Copy email ($email)',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(
+              Icons.content_copy_rounded,
+              size: 16,
+              color: slateSub,
             ),
           ),
-        ),
-        IconButton(
-          onPressed: () =>
-              _copyToClipboard(email, '${student.fullName}\'s email'),
-          tooltip: 'Copy email ($email)',
-          icon:
-              const Icon(Icons.content_copy_rounded, size: 16, color: slateSub),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
