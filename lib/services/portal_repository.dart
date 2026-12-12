@@ -1,7 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/campus_post.dart';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 typedef JsonRow = Map<String, dynamic>;
@@ -43,7 +46,6 @@ class UserProfile {
     );
   }
 }
-
 
 class OrgStudentMemberPage {
   final List<UserProfile> members;
@@ -98,12 +100,37 @@ class PortalRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Officers see all 4 orgs; students only see orgs where their membership is approved.
+  /// Returns true if the current user's program is allowed to view this org at all.
+  /// BSCS cannot see INTESS; BSIT cannot see ACCESS. Officers see all.
+  bool canViewOrgByProgram(String orgCode) {
+    if (currentUser.role == 'officer') return true;
+
+    final code = orgCode.trim().toUpperCase();
+    final program = currentUser.program.trim().toUpperCase();
+
+    final isCS = program == 'BSCS' || program.contains('COMPUTER SCIENCE');
+    final isIT =
+        program == 'BSIT' || program.contains('INFORMATION TECHNOLOGY');
+
+    if (code == 'INTESS' && isCS) return false;
+    if (code == 'ACCESS' && isIT) return false;
+
+    return true;
+  }
+
+  /// Returns true if the current user is an officer assigned to this specific org.
+  bool isOfficerOfOrg(String orgCode) {
+    return currentUser.role == 'officer' &&
+        currentUser.orgCode.trim().toUpperCase() ==
+            orgCode.trim().toUpperCase();
+  }
+
+  /// Officers see all 4 orgs; students only see orgs where their membership is approved and eligible by program.
   List<String> get allowedOrgCodes {
     if (currentUser.role == 'officer') {
       return const ['JPCS', 'ACCESS', 'INTESS', 'CICS SC'];
     }
-    return _approvedOrgCodes.toList();
+    return _approvedOrgCodes.where(canViewOrgByProgram).toList();
   }
 
   bool isOrgAllowedForCurrentUser(String orgCode) =>
@@ -129,39 +156,43 @@ class PortalRepository extends ChangeNotifier {
   }
 
   /// Fetches officer profile IDs for a given organization code (e.g., 'ACCESS').
+  /// Fetches officer profile IDs for a given organization code via SECURITY DEFINER RPC.
   Future<List<String>> _fetchOfficerIdsForOrg(String orgCode) async {
     try {
-      final rows = await _client
-          .from('profiles')
-          .select('id')
-          .eq('role', 'officer')
-          .eq('org_code', orgCode);
+      final res = await _client.rpc(
+        'get_org_officer_ids',
+        params: {'p_org_code': orgCode.trim().toUpperCase()},
+      );
 
-      return rows
-          .map((r) => r['id']?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toList();
+      if (res is List) {
+        return res
+            .map((id) => id?.toString() ?? '')
+            .where((id) => id.isNotEmpty)
+            .toList();
+      }
+      return const [];
     } catch (e) {
       debugPrint('Failed to fetch officers for $orgCode: $e');
       return const [];
     }
   }
 
-  /// Inserts notification rows into `portal_notifications` without breaking the primary action.
+  /// Inserts notification rows into `portal_notifications` safely.
   Future<void> _insertNotifications(List<JsonRow> rows) async {
     if (rows.isEmpty) return;
     try {
       await _client.from('portal_notifications').insert(rows);
     } catch (e) {
-      debugPrint('Portal notification insert skipped/failed: $e');
+      debugPrint('Portal notification insert failed: $e');
     }
   }
 
   /// Toggles task completion locally AND upserts into `student_tasks` in Supabase.
   /// When a student marks a task as done, notifies the organization's officers.
   Future<void> togglePostDone(CampusPost post) async {
-    post.isDone = !post.isDone;
-    if (post.isDone) {
+    final nextState = !post.isDone;
+    post.isDone = nextState;
+    if (nextState) {
       _completedPostIds.add(post.id);
     } else {
       _completedPostIds.remove(post.id);
@@ -173,27 +204,33 @@ class PortalRepository extends ChangeNotifier {
       await _client.from('student_tasks').upsert({
         'user_id': uid,
         'post_id': post.id,
-        'is_done': post.isDone,
+        'is_done': nextState,
       });
 
-      if (post.isDone && currentUser.role == 'student') {
-        final studentName = currentUser.fullName.trim().isNotEmpty
+      if (nextState && currentUser.role == 'student') {
+        final studentName = currentUser.fullName
+            .trim()
+            .isNotEmpty
             ? currentUser.fullName.trim()
             : 'A student';
         final officerIds = await _fetchOfficerIdsForOrg(post.orgCode);
 
-        await _insertNotifications(
-          officerIds
-              .map((officerId) => {
-                    'recipient_id': officerId,
-                    'org_code': post.orgCode,
-                    'post_id': post.id,
-                    'title': '${post.orgCode} Requirement Completed',
-                    'message': '$studentName marked "${post.title}" as done.',
-                    'is_read': false,
-                  })
-              .toList(),
-        );
+        if (officerIds.isNotEmpty) {
+          await _insertNotifications(
+            officerIds
+                .map(
+                  (officerId) =>
+              {
+                'recipient_id': officerId,
+                'org_code': post.orgCode.trim(),
+                'title': '${post.orgCode.trim()} Requirement Completed',
+                'message': '$studentName marked "${post.title}" as done.',
+                'is_read': false,
+              },
+            )
+                .toList(),
+          );
+        }
       }
     }
   }
@@ -208,10 +245,7 @@ class PortalRepository extends ChangeNotifier {
     required String program,
     required String yearLevel,
   }) async {
-    final authRes = await _client.auth.signUp(
-      email: email,
-      password: password,
-    );
+    final authRes = await _client.auth.signUp(email: email, password: password);
 
     final uid = authRes.user?.id;
     if (uid == null) {
@@ -252,17 +286,10 @@ class PortalRepository extends ChangeNotifier {
       throw Exception('Authentication succeeded, but no user ID was returned.');
     }
 
-    final data = await _client
-        .from('profiles')
-        .select()
-        .eq('id', uid)
-        .single();
+    final data = await _client.from('profiles').select().eq('id', uid).single();
 
     _loadedUser = UserProfile.fromMap(data);
-    await Future.wait([
-      _loadCompletedTasks(uid),
-      loadApprovedMemberships(uid),
-    ]);
+    await Future.wait([_loadCompletedTasks(uid), loadApprovedMemberships(uid)]);
     await syncFcmToken();
     notifyListeners();
     return _loadedUser!.role;
@@ -281,11 +308,7 @@ class PortalRepository extends ChangeNotifier {
         return;
       }
 
-      await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
 
       final effectiveVapidKey = webVapidKey ?? _defaultWebVapidKey;
       final token = kIsWeb
@@ -316,10 +339,7 @@ class PortalRepository extends ChangeNotifier {
 
     if (data == null) return null;
     _loadedUser = UserProfile.fromMap(data);
-    await Future.wait([
-      _loadCompletedTasks(uid),
-      loadApprovedMemberships(uid),
-    ]);
+    await Future.wait([_loadCompletedTasks(uid), loadApprovedMemberships(uid)]);
     await syncFcmToken();
     notifyListeners();
     return _loadedUser!.role;
@@ -389,17 +409,27 @@ class PortalRepository extends ChangeNotifier {
     await _client.from('campus_posts').delete().eq('id', postId);
   }
 
-  /// Real-time stream of organization profiles keyed by orgCode.
+  final OrgProfileMap _orgProfileOverrides = {};
+
+  /// Real-time stream of organization profiles keyed by orgCode, filtered by program eligibility.
   Stream<OrgProfileMap> watchOrgProfiles() {
-    return _client
-        .from('org_profiles')
-        .stream(primaryKey: ['org_code'])
-        .map((rows) {
+    return _client.from('org_profiles').stream(primaryKey: ['org_code']).map((
+        rows,
+        ) {
       final OrgProfileMap result = {};
       for (final row in rows) {
         final code = row['org_code']?.toString() ?? '';
-        if (code.isNotEmpty) {
-          result[code] = row;
+        if (code.isNotEmpty && canViewOrgByProgram(code)) {
+          result[code] = {
+            ...row,
+            if (_orgProfileOverrides.containsKey(code))
+              ..._orgProfileOverrides[code]!,
+          };
+        }
+      }
+      for (final entry in _orgProfileOverrides.entries) {
+        if (!result.containsKey(entry.key) && canViewOrgByProgram(entry.key)) {
+          result[entry.key] = entry.value;
         }
       }
       return result;
@@ -407,22 +437,50 @@ class PortalRepository extends ChangeNotifier {
   }
 
   /// Updates an organization's editable profile fields in Supabase.
+  /// Upserts an organization's public profile details in `org_profiles`.
   Future<void> updateOrgProfile({
     required String orgCode,
     required String motto,
     required String about,
     required String adviser,
     required String officeLocation,
-    List<dynamic>? officers,
+    required List officers,
   }) async {
-    await _client.from('org_profiles').update({
-      'motto': motto,
-      'about': about,
-      'adviser': adviser,
-      'office_location': officeLocation,
-      if (officers != null) 'officers': officers,
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('org_code', orgCode);
+    final normalizedCode = orgCode.trim();
+
+    const orgMeta = <String, Map<String, String>>{
+      'JPCS': {
+        'full_name': 'Junior Philippine Computer Society',
+        'focus': 'Computing & Tech Innovation',
+      },
+      'ACCESS': {
+        'full_name': 'Association of Committed Computer Science Students',
+        'focus': 'Computer Science & Algorithms',
+      },
+      'INTESS': {
+        'full_name': 'Integrated Information Technology Student Society',
+        'focus': 'Information Technology & Systems',
+      },
+      'CICS SC': {
+        'full_name': 'CICS Alangilan - Student Council',
+        'focus': 'Student Governance & Welfare',
+      },
+    };
+
+    final meta = orgMeta[normalizedCode];
+
+    await _client.from('org_profiles').upsert({
+      'org_code': normalizedCode,
+      'full_name': meta?['full_name'] ?? normalizedCode,
+      'focus': meta?['focus'] ?? 'CICS Student Organization',
+      'motto': motto.trim(),
+      'about': about.trim(),
+      'adviser': adviser.trim(),
+      'office_location': officeLocation.trim(),
+      'officers': officers,
+    }, onConflict: 'org_code');
+
+    notifyListeners();
   }
 
   /// Fetches approved student members for the given organization from `org_memberships`.
@@ -434,11 +492,14 @@ class PortalRepository extends ChangeNotifier {
         .eq('role', 'member')
         .eq('status', 'approved');
 
-    final members = rows
+    final members =
+    rows
         .map((r) => UserProfile.fromMap(JsonRow.from(r['profiles'])))
         .toList()
       ..sort((a, b) => a.fullName.compareTo(b.fullName));
     return members;
+  }
+
   /// Fetches registered student members within the officer's organizational scope.
   /// ACCESS -> BSCS; INTESS -> BSIT; JPCS / CICS SC -> all CICS students.
   Future<OrgStudentMemberPage> fetchOrgStudentMembersPage({
@@ -464,7 +525,11 @@ class PortalRepository extends ChangeNotifier {
 
     final trimmedSearch = search.trim();
     if (trimmedSearch.isNotEmpty) {
-      query = query.ilike('full_name', '%$trimmedSearch%');
+      query = query.or(
+        'full_name.ilike.%$trimmedSearch%,'
+            'student_number.ilike.%$trimmedSearch%,'
+            'email.ilike.%$trimmedSearch%',
+      );
     }
     if (yearLevel != 'All') {
       query = query.eq('year_level', yearLevel);
@@ -511,14 +576,11 @@ class PortalRepository extends ChangeNotifier {
   }) async {
     final rows = await _client.rpc(
       'get_post_student_statuses',
-      params: {
-        'p_post_id': postId,
-        'p_org_code': orgCode,
-      },
+      params: {'p_post_id': postId, 'p_org_code': orgCode},
     );
 
     if (rows is List) {
-      return rows.whereType<Map>().map((r) => JsonRow.from(r)).toList();
+      return rows.whereType().map((r) => JsonRow.from(r)).toList();
     }
     return const [];
   }
@@ -557,9 +619,7 @@ class PortalRepository extends ChangeNotifier {
         .stream(primaryKey: ['id'])
         .eq('recipient_id', uid)
         .order('created_at', ascending: false)
-        .map(
-          (rows) => rows.map((r) => JsonRow.from(r)).toList(),
-    );
+        .map((rows) => rows.map((r) => JsonRow.from(r)).toList());
   }
 
   /// Marks a single notification as read.
@@ -586,16 +646,13 @@ class PortalRepository extends ChangeNotifier {
   /// Notifies officers of that organization.
   Future<void> requestOrgMembership(String orgCode) async {
     final userId = _client.auth.currentUser!.id;
-    await _client.from('org_memberships').upsert(
-      {
-        'user_id': userId,
-        'org_code': orgCode,
-        'role': 'member',
-        'status': 'pending',
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      onConflict: 'user_id,org_code',
-    );
+    await _client.from('org_memberships').upsert({
+      'user_id': userId,
+      'org_code': orgCode,
+      'role': 'member',
+      'status': 'pending',
+      'updated_at': DateTime.now().toIso8601String(),
+    }, onConflict: 'user_id,org_code');
 
     final studentName = currentUser.fullName.trim().isNotEmpty
         ? currentUser.fullName.trim()
@@ -604,13 +661,15 @@ class PortalRepository extends ChangeNotifier {
 
     await _insertNotifications(
       officerIds
-          .map((officerId) => {
-                'recipient_id': officerId,
-                'org_code': orgCode,
-                'title': 'New $orgCode Join Request',
-                'message': '$studentName applied to join $orgCode.',
-                'is_read': false,
-              })
+          .map(
+            (officerId) => {
+          'recipient_id': officerId,
+          'org_code': orgCode,
+          'title': 'New $orgCode Join Request',
+          'message': '$studentName applied to join $orgCode.',
+          'is_read': false,
+        },
+      )
           .toList(),
     );
   }
@@ -624,7 +683,8 @@ class PortalRepository extends ChangeNotifier {
         .eq('user_id', userId);
 
     return {
-      for (final row in rows) row['org_code'] as String: row['status'] as String,
+      for (final row in rows)
+        row['org_code'] as String: row['status'] as String,
     };
   }
 
@@ -633,7 +693,8 @@ class PortalRepository extends ChangeNotifier {
     final rows = await _client
         .from('org_memberships')
         .select(
-            'id, user_id, org_code, status, created_at, profiles!inner(id, full_name, student_number, program, year_level, email)')
+      'id, user_id, org_code, status, created_at, profiles!inner(id, full_name, student_number, program, year_level, email)',
+    )
         .eq('org_code', orgCode)
         .eq('status', 'pending')
         .order('created_at', ascending: true);
@@ -650,9 +711,9 @@ class PortalRepository extends ChangeNotifier {
     final updatedRow = await _client
         .from('org_memberships')
         .update({
-          'status': approve ? 'approved' : 'rejected',
-          'updated_at': DateTime.now().toIso8601String(),
-        })
+      'status': approve ? 'approved' : 'rejected',
+      'updated_at': DateTime.now().toIso8601String(),
+    })
         .eq('id', membershipId)
         .select('user_id, org_code')
         .maybeSingle();
@@ -666,8 +727,7 @@ class PortalRepository extends ChangeNotifier {
             'recipient_id': studentId,
             'org_code': orgCode,
             'title': '$orgCode Membership Approved',
-            'message':
-                'Your application to join $orgCode has been accepted.',
+            'message': 'Your application to join $orgCode has been accepted.',
             'is_read': false,
           },
         ]);

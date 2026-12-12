@@ -145,7 +145,10 @@ class OrganizationsScreen extends StatefulWidget {
 }
 
 class _OrganizationsScreenState extends State<OrganizationsScreen> {
-  List<String> get _orgOrder => cicsOrgProfiles.keys.toList();
+  // Filters out INTESS for BSCS and ACCESS for BSIT
+  List<String> get _orgOrder => cicsOrgProfiles.keys
+      .where((code) => PortalRepository.instance.canViewOrgByProgram(code))
+      .toList();
 
   Map<String, String> _membershipStatuses = {};
   final Set<String> _submittingOrgs = {};
@@ -196,17 +199,10 @@ class _OrganizationsScreenState extends State<OrganizationsScreen> {
     }
   }
 
-  bool _isEligibleForOrg(String orgCode) {
-    final prog = PortalRepository.instance.currentUser.program.toUpperCase();
-    if (orgCode == 'INTESS') return prog.contains('IT');
-    if (orgCode == 'ACCESS') return prog.contains('CS');
-    return true;
-  }
-
   Widget _buildJoinActionButton(String orgCode) {
     const navy = Color(0xFF0F2547);
 
-    if (!_isEligibleForOrg(orgCode)) {
+    if (!PortalRepository.instance.canViewOrgByProgram(orgCode)) {
       final restrictionLabel = orgCode == 'INTESS' ? 'BSIT Only' : 'BSCS Only';
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -331,271 +327,275 @@ class _OrganizationsScreenState extends State<OrganizationsScreen> {
 
     return Scaffold(
       body: PortalBackground(
-        child: StreamBuilder<OrgProfileMap>(
-          stream: repo.watchOrgProfiles(),
-          builder: (context, orgSnapshot) {
-            final remoteOrgs = orgSnapshot.data ?? const {};
+        child: ListenableBuilder(
+          listenable: repo,
+          builder: (context, _) {
+            return StreamBuilder<OrgProfileMap>(
+              stream: repo.watchOrgProfiles(),
+              builder: (context, orgSnapshot) {
+                final remoteOrgs = orgSnapshot.data ?? const {};
 
-            return StreamBuilder<List<CampusPost>>(
-              stream: repo.watchPosts(),
-              builder: (context, postSnapshot) {
-                final allPosts = postSnapshot.data ?? const <CampusPost>[];
-                final activePosts = allPosts
-                    .where((p) => p.isPublished && !p.isArchived)
-                    .toList();
+                return StreamBuilder<List<CampusPost>>(
+                  stream: repo.watchPosts(),
+                  builder: (context, postSnapshot) {
+                    final allPosts = postSnapshot.data ?? const <CampusPost>[];
+                    final activePosts = allPosts
+                        .where((p) => p.isPublished && !p.isArchived)
+                        .toList();
 
-                return ListView(
-                  padding: const EdgeInsets.only(bottom: 100),
-                  children: [
-                    PortalHeroHeader(
-                      bottomPadding: 30,
-                      child: Center(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                    color: gold.withValues(alpha: 0.45)),
-                              ),
-                              child: const Text(
-                                'BATSTATEU ALANGILAN • CICS',
-                                style: TextStyle(
-                                  color: gold,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.9,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Student Organizations',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Explore accredited CICS student organizations and council hubs.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontSize: 13, color: Color(0xFFCBD5E1)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    PortalResponsiveGrid(
-                      spacing: 16,
-                      children: _orgOrder.map((code) {
-                        final fallback = cicsOrgProfiles[code]!;
-                        final org = remoteOrgs.containsKey(code)
-                            ? CicsOrgProfile.fromMap(
-                          remoteOrgs[code]!,
-                          fallback: fallback,
-                        )
-                            : fallback;
-
-                        final isOwnOrg =
-                            isOfficerAccount && currentUser.orgCode == org.code;
-                        final postCount = activePosts
-                            .where((p) => p.orgCode == org.code)
-                            .length;
-
-                        return InkWell(
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => OrgDetailsScreen(
-                                  orgCode: org.code,
-                                  onViewFeed: () =>
-                                      widget.onSelectOrg(org.code),
-                                ),
-                              ),
-                            );
-                            await _loadMembershipStatuses();
-                          },
-                          borderRadius: BorderRadius.circular(24),
-                          child: Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: isOwnOrg
-                                    ? gold.withValues(alpha: 0.75)
-                                    : Colors.transparent,
-                                width: 1.6,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: navy.withValues(alpha: 0.08),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
-                            ),
+                    return ListView(
+                      padding: const EdgeInsets.only(bottom: 100),
+                      children: [
+                        PortalHeroHeader(
+                          bottomPadding: 30,
+                          child: Center(
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        OrgLogoAvatar(
-                                            orgCode: org.code, size: 50),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Text(
-                                                    org.code,
-                                                    style: const TextStyle(
-                                                      fontSize: 18,
-                                                      fontWeight:
-                                                      FontWeight.w900,
-                                                      color: navy,
-                                                    ),
-                                                  ),
-                                                  if (isOwnOrg) ...[
-                                                    const SizedBox(width: 8),
-                                                    Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 2.5),
-                                                      decoration: BoxDecoration(
-                                                        color: navy,
-                                                        borderRadius:
-                                                        BorderRadius
-                                                            .circular(8),
-                                                      ),
-                                                      child: const Text(
-                                                        'Your Org',
-                                                        style: TextStyle(
-                                                          fontSize: 10,
-                                                          fontWeight:
-                                                          FontWeight.w800,
-                                                          color: gold,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                org.focus,
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: slateSub,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      org.fullName,
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: navy,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '"${org.motto}"',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontStyle: FontStyle.italic,
-                                        color: slateSub,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 16),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 10, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF1F5F9),
-                                          borderRadius:
-                                          BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          postSnapshot.connectionState ==
-                                              ConnectionState.waiting &&
-                                              !postSnapshot.hasData
-                                              ? 'Loading posts...'
-                                              : '$postCount active ${postCount == 1 ? 'post' : 'posts'}',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: navy,
-                                          ),
-                                        ),
-                                      ),
-                                      if (!isOfficerAccount && repo.isLoggedIn)
-                                        _buildJoinActionButton(org.code)
-                                      else
-                                        Row(
-                                          children: [
-                                            Text(
-                                              isOwnOrg
-                                                  ? 'Manage & View'
-                                                  : 'View Org',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800,
-                                                color: navy,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            const Icon(
-                                                Icons.arrow_forward_rounded,
-                                                size: 16,
-                                                color: navy),
-                                          ],
-                                        ),
-                                    ],
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                        color: gold.withValues(alpha: 0.45)),
                                   ),
+                                  child: const Text(
+                                    'BATSTATEU ALANGILAN • CICS',
+                                    style: TextStyle(
+                                      color: gold,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.9,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Student Organizations',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Explore accredited CICS student organizations and council hubs.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      fontSize: 13, color: Color(0xFFCBD5E1)),
                                 ),
                               ],
                             ),
                           ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
+                        ),
+                        const SizedBox(height: 20),
+                        PortalResponsiveGrid(
+                          spacing: 16,
+                          children: _orgOrder.map((code) {
+                            final fallback = cicsOrgProfiles[code]!;
+                            final org = remoteOrgs.containsKey(code)
+                                ? CicsOrgProfile.fromMap(
+                              remoteOrgs[code]!,
+                              fallback: fallback,
+                            )
+                                : fallback;
+
+                            final isOwnOrg = repo.isOfficerOfOrg(org.code);
+                            final postCount = activePosts
+                                .where((p) => p.orgCode == org.code)
+                                .length;
+
+                            return InkWell(
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => OrgDetailsScreen(
+                                      orgCode: org.code,
+                                      onViewFeed: () =>
+                                          widget.onSelectOrg(org.code),
+                                    ),
+                                  ),
+                                );
+                                await _loadMembershipStatuses();
+                              },
+                              borderRadius: BorderRadius.circular(24),
+                              child: Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(
+                                    color: isOwnOrg
+                                        ? gold.withValues(alpha: 0.75)
+                                        : Colors.transparent,
+                                    width: 1.6,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: navy.withValues(alpha: 0.08),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            OrgLogoAvatar(
+                                                orgCode: org.code, size: 50),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Text(
+                                                        org.code,
+                                                        style: const TextStyle(
+                                                          fontSize: 18,
+                                                          fontWeight:
+                                                          FontWeight.w900,
+                                                          color: navy,
+                                                        ),
+                                                      ),
+                                                      if (isOwnOrg) ...[
+                                                        const SizedBox(width: 8),
+                                                        Container(
+                                                          padding: const EdgeInsets
+                                                              .symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 2.5),
+                                                          decoration: BoxDecoration(
+                                                            color: navy,
+                                                            borderRadius:
+                                                            BorderRadius
+                                                                .circular(8),
+                                                          ),
+                                                          child: const Text(
+                                                            'Your Org',
+                                                            style: TextStyle(
+                                                              fontSize: 10,
+                                                              fontWeight:
+                                                              FontWeight.w800,
+                                                              color: gold,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    org.focus,
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: slateSub,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 14),
+                                        Text(
+                                          org.fullName,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: navy,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '"${org.motto}"',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontStyle: FontStyle.italic,
+                                            color: slateSub,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 16),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 5),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF1F5F9),
+                                              borderRadius:
+                                              BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              postSnapshot.connectionState ==
+                                                  ConnectionState.waiting &&
+                                                  !postSnapshot.hasData
+                                                  ? 'Loading posts...'
+                                                  : '$postCount active ${postCount == 1 ? 'post' : 'posts'}',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: navy,
+                                              ),
+                                            ),
+                                          ),
+                                          if (!isOfficerAccount && repo.isLoggedIn)
+                                            _buildJoinActionButton(org.code)
+                                          else
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  isOwnOrg
+                                                      ? 'Manage & View'
+                                                      : 'View Org',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: navy,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                const Icon(
+                                                    Icons.arrow_forward_rounded,
+                                                    size: 16,
+                                                    color: navy),
+                                              ],
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             );
