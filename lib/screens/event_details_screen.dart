@@ -323,7 +323,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                                     label: Text(
                                       isSendingAll
                                           ? 'Sending...'
-                                          : 'Remind All Unpaid',
+                                          : 'Remind All',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w800,
